@@ -11,10 +11,10 @@
      Only photos, drawings and lines move; text stays put. With reduced motion everything simply starts finished. */
   var tracked = [], ticking = false;
   function follow() {
-    var busy = false, h = innerHeight;
+    var busy = false, h = innerHeight, end = scrollY + h > document.documentElement.scrollHeight - 4;
     tracked = tracked.filter(function (t) {
       var top = t.el.getBoundingClientRect().top / h;
-      t.aim = Math.max(t.aim, clamp((t.from - top) / (t.from - t.to), 0, 1));
+      t.aim = end && top < 1 ? 1 : Math.max(t.aim, clamp((t.from - top) / (t.from - t.to), 0, 1)); /* at the page's end there is no more scrolling to wait for */
       if (t.now === t.aim) return t.now < 1;
       t.now += (t.aim - t.now) * 0.13; if (t.aim - t.now < 0.002) t.now = t.aim;
       t.fn(t.now); if (t.now !== t.aim) busy = true;
@@ -30,7 +30,7 @@
   }
   addEventListener('scroll', wake, { passive: true }); addEventListener('resize', wake);
 
-  onView($('.film'), 0.85, 0.12);
+  onView($('.film-house'), 1.05, 0.55);
   $$('.houses').forEach(function (row) {
     $$('.house', row).forEach(function (h, i) { onView(row, 0.92 - i * 0.05, 0.42 - i * 0.05, function (p) { h.style.setProperty('--p', p.toFixed(3)); }); });
   });
@@ -67,7 +67,7 @@
       /* YouTube refuses embeds on pages opened from disk (error 153), so link out there instead */
       pause.hidden = true;
       sound.textContent = 'Predvajaj na YouTubu';
-      sound.addEventListener('click', function () { open('https://www.youtube.com/watch?v=' + vid, '_blank', 'noopener'); });
+      sound.addEventListener('click', function () { window.open('https://www.youtube.com/watch?v=' + vid, '_blank', 'noopener'); });
     } else {
       var stopped = calm, near = false, reveal = 0; /* with reduced motion the video waits for a click */
       var send = function (func, args) { if (frame) frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [] }), '*'); };
@@ -201,12 +201,12 @@
       spread.value = v; drawWall();
     };
     $$('[data-wall]').forEach(function (b) { b.addEventListener('click', function () { setWall(b.dataset.wall); }); });
-    var own = false, open = +spread.value;
+    var own = false, start = +spread.value;
     spread.addEventListener('input', function () { own = true; drawWall(); });
     wallSvg.addEventListener('pointerover', function (e) { var g = e.target.closest('g.layer'); pick(g ? +g.dataset.i : null); });
     wallSvg.addEventListener('pointerleave', function () { pick(null); });
     setWall('clt');
-    onView(wallSvg, 0.8, 0.08, function (p) { if (!own) { spread.value = open * p; drawWall(); } });
+    onView(wallSvg, 0.8, 0.08, function (p) { if (!own) { spread.value = start * p; drawWall(); } });
   }
 
   /* ---------- Drawn houses: one drawing function for the sketch, the presets and the street ---------- */
@@ -332,12 +332,12 @@
   if (row) {
     /* x, width, wall height, where the ridge sits, windows [x, y above ground, lit] */
     var line = function (d, c, w, o) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '"' + (o ? ' opacity="' + o + '"' : '') + ' stroke-linejoin="round"/>'; };
-    row.innerHTML = '<svg viewBox="0 0 1440 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' + [
+    row.innerHTML = '<svg viewBox="0 0 1440 230" aria-hidden="true">' + [-1440, 0, 1440].map(function (shift) { return [
       [0, 150, 95, 0.5, [[60, 72, 1]]], [150, 112, 125, 0.5, [[46, 96, 0], [46, 58, 1]]], [272, 212, 80, 0.35, [[56, 58, 1], [122, 58, 1]]],
       [492, 122, 140, 0.5, [[28, 108, 0], [72, 108, 1], [28, 58, 0]]], [622, 172, 100, 0.7, [[66, 78, 1]]], [802, 102, 120, 0.5, [[40, 92, 0]]],
       [912, 242, 85, 0.4, [[52, 62, 0], [92, 62, 1], [172, 62, 1]]], [1162, 122, 135, 0.5, [[50, 106, 1], [50, 58, 0]]], [1292, 150, 100, 0.5, [[66, 74, 1]]]
     ].map(function (h) {
-      var x = h[0], w = h[1], top = 230 - h[2], px = x + w * h[3], py = top - w * 0.42, out = '';
+      var x = h[0] + shift, w = h[1], top = 230 - h[2], px = x + w * h[3], py = top - w * 0.42, out = '';
       out += '<path d="M' + x + ' 231V' + top + 'L' + px + ' ' + py + 'L' + (x + w) + ' ' + top + 'V231Z" fill="#1f1611"/>';
       /* upright boards, stopping at the slope */
       for (var i = x + 9; i < x + w - 4; i += 9) {
@@ -349,11 +349,11 @@
         var a = x + v[0], b = 230 - v[1];
         return '<rect x="' + a + '" y="' + b + '" width="21" height="27" fill="#40302a"/>' + (v[2] ? '<rect class="lit" x="' + a + '" y="' + b + '" width="21" height="27" fill="#ffcf7d"/>' : '') + line('M' + (a + 10.5) + ' ' + b + 'v27M' + a + ' ' + (b + 12) + 'h21', '#1f1611', 2);
       }).join('') + '</g>';
-    }).join('') + '<path d="M-2000 206H3440V231H-2000Z" fill="#1f1611"/></svg>';
+    }).join(''); }).join('') + '<path d="M-2000 206H3440V231H-2000Z" fill="#1f1611"/></svg>';
     $$('g', row).forEach(function (g, i) {
       var order = (i * 4) % 9 / 9; /* not left to right */
       onView(row, 1, 0.55, function (p) {
-        var up = clamp(p * 1.9 - order * 0.7, 0, 1), on = clamp(p * 5 - 3.4 - order, 0, 1);
+        var up = clamp(p * 1.9 - order * 0.7, 0, 1), on = clamp(p * 6 - 4.1 - order, 0, 1);
         g.setAttribute('transform', 'translate(0 ' + (1 - up) * 200 + ')');
         $$('.lit', g).forEach(function (w) { w.setAttribute('opacity', on); });
       });

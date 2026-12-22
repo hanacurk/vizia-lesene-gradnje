@@ -44,7 +44,17 @@
     var y = scrollY, inScene = build && y < build.offsetHeight - 80;
     header.classList.toggle('solid', build ? !inScene : y > 40);
     header.classList.toggle('hidden', y > lastY && y > 300 && !document.body.classList.contains('menu-open'));
-    lastY = y;
+    lastY = y; tint();
+  }
+  /* Safari colours the strip behind the clock like the body, so the body follows whatever is at the top */
+  var blocks = $$('main > section, main > div, .site-footer'), tinted = '';
+  function tint() {
+    var cover = $('.lightbox.open') || (document.body.classList.contains('menu-open') && $('.mobile-menu'));
+    var el = cover || blocks.filter(function (b) { var r = b.getBoundingClientRect(); return r.top <= 1 && r.bottom > 1; })[0];
+    if (!cover && header.classList.contains('solid') && !header.classList.contains('hidden')) el = header;
+    var c = el ? getComputedStyle(el).backgroundColor : '';
+    if (el === header || c === 'rgba(0, 0, 0, 0)') c = '';
+    if (c !== tinted) document.body.style.backgroundColor = tinted = c;
   }
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
@@ -54,6 +64,7 @@
     document.body.style.overflow = open ? 'hidden' : '';
     toggle.setAttribute('aria-expanded', String(open));
     $$('main, .site-footer').forEach(function (el) { el.inert = open; });
+    tint();
   }
   toggle.addEventListener('click', function () { menu(!document.body.classList.contains('menu-open')); });
   $$('.mobile-menu a').forEach(function (a) { a.addEventListener('click', function () { menu(false); }); });
@@ -62,15 +73,14 @@
   /* ---------- Video: muted looping background, loaded when it comes near ---------- */
   var film = $('.film');
   if (film) {
-    var vid = film.dataset.video, sound = $('.film-sound'), pause = $('.film-pause'), frame = null;
+    var vid = film.dataset.video, pause = $('.film-pause'), frame = null;
     if (location.protocol === 'file:') {
       /* YouTube refuses embeds on pages opened from disk (error 153), so link out there instead */
-      pause.hidden = true;
-      sound.textContent = 'Predvajaj na YouTubu';
-      sound.addEventListener('click', function () { window.open('https://www.youtube.com/watch?v=' + vid, '_blank', 'noopener'); });
+      pause.textContent = 'Predvajaj na YouTubu';
+      pause.addEventListener('click', function () { window.open('https://www.youtube.com/watch?v=' + vid, '_blank', 'noopener'); });
     } else {
-      var stopped = calm, near = false, reveal = 0; /* with reduced motion the video waits for a click */
-      var send = function (func, args) { if (frame) frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [] }), '*'); };
+      var stopped = calm, near = false, reveal = 0, state = null; /* with reduced motion the video waits for a click */
+      var send = function (func) { if (frame) frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: [] }), '*'); };
       var load = function () {
         frame = document.createElement('iframe');
         frame.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -78,25 +88,29 @@
         frame.title = 'Video z gradbišča'; frame.tabIndex = -1;
         frame.src = 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&mute=1&loop=1&playlist=' + vid +
           '&controls=0&rel=0&playsinline=1&iv_load_policy=3&disablekb=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
-        frame.addEventListener('load', function () { show(3500); });
+        frame.addEventListener('load', function () { frame.contentWindow.postMessage('{"event":"listening","id":1}', '*'); show(9000); });
         $('.film-view').appendChild(frame);
       };
-      /* wait until YouTube's title and spinner have faded; while stopped, the still photo covers them */
+      /* YouTube shows its own title and buttons for about three seconds whenever it starts, so the still photo
+         covers it until it has really been playing that long. The 9 s above is only for when it reports nothing. */
+      addEventListener('message', function (e) {
+        if (!frame || e.source !== frame.contentWindow) return;
+        var info; try { info = JSON.parse(e.data).info; } catch (err) { return; }
+        var now = info && typeof info === 'object' ? info.playerState : undefined;
+        if (now === undefined || now === state) return;
+        state = now;
+        if (now === 1) show(3500);
+        else if (now === 2 || now === 0) { clearTimeout(reveal); film.classList.remove('playing'); }
+      });
       var show = function (ms) { clearTimeout(reveal); reveal = setTimeout(function () { if (!stopped) film.classList.add('playing'); }, ms); };
       var update = function () {
-        pause.textContent = stopped ? 'Predvajaj video' : 'Ustavi video'; sound.hidden = stopped;
+        pause.textContent = stopped ? 'Predvajaj video' : 'Ustavi video';
         if (stopped) { clearTimeout(reveal); film.classList.remove('playing'); }
         if (!stopped && near && !frame) return load();
         send(!stopped && near ? 'playVideo' : 'pauseVideo');
       };
       new IntersectionObserver(function (es) { near = es[es.length - 1].isIntersecting; update(); }, { rootMargin: '400px 0px' }).observe(film);
-      pause.addEventListener('click', function () { stopped = !stopped; var had = frame; update(); if (!stopped && had) show(700); });
-      sound.addEventListener('click', function () {
-        var on = sound.getAttribute('aria-pressed') !== 'true';
-        send(on ? 'unMute' : 'mute'); if (on) send('setVolume', [80]);
-        sound.setAttribute('aria-pressed', String(on));
-        sound.textContent = on ? 'Izklopi zvok' : 'Vklopi zvok';
-      });
+      pause.addEventListener('click', function () { stopped = !stopped; update(); });
       update();
     }
   }
@@ -178,6 +192,14 @@
         z = z1 + gap;
       });
       wallSvg.innerHTML = out;
+      pick(held);
+    };
+    /* hovering previews a layer; a click or tap holds it until it is clicked again */
+    var held = null;
+    var hold = function (i) {
+      held = held === i ? null : i;
+      $$('button', list).forEach(function (b, k) { b.setAttribute('aria-pressed', String(k === held)); });
+      pick(held);
     };
     var pick = function (i) {
       wallSvg.classList.toggle('pick', i !== null);
@@ -185,15 +207,14 @@
       $$('button', list).forEach(function (b, k) { b.classList.toggle('on', k === i); });
     };
     var setWall = function (k) {
-      kind = k;
+      kind = k; held = null;
       $$('[data-wall]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.wall === k)); });
       $('.wall-text').textContent = WALLS[k].text;
-      list.innerHTML = WALLS[k].layers.map(function (l) { return '<li><button type="button"><i style="background:' + l.c + '"></i>' + l.name + '</button></li>'; }).join('');
+      list.innerHTML = WALLS[k].layers.map(function (l) { return '<li><button type="button" aria-pressed="false"><i style="background:' + l.c + '"></i>' + l.name + '</button></li>'; }).join('');
       $$('button', list).forEach(function (b, i) {
-        b.addEventListener('pointerenter', function () { pick(i); });
-        b.addEventListener('pointerleave', function () { pick(null); });
-        b.addEventListener('focus', function () { pick(i); });
-        b.addEventListener('blur', function () { pick(null); });
+        b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') pick(i); });
+        b.addEventListener('pointerleave', function () { pick(held); });
+        b.addEventListener('click', function () { hold(i); });
       });
       /* frame the drawing around its widest state, so nothing jumps while the slider moves */
       var v = spread.value; spread.value = 100; drawWall();
@@ -203,8 +224,9 @@
     $$('[data-wall]').forEach(function (b) { b.addEventListener('click', function () { setWall(b.dataset.wall); }); });
     var own = false, start = +spread.value;
     spread.addEventListener('input', function () { own = true; drawWall(); });
-    wallSvg.addEventListener('pointerover', function (e) { var g = e.target.closest('g.layer'); pick(g ? +g.dataset.i : null); });
-    wallSvg.addEventListener('pointerleave', function () { pick(null); });
+    wallSvg.addEventListener('pointerover', function (e) { var g = e.target.closest('g.layer'); if (e.pointerType === 'mouse') pick(g ? +g.dataset.i : held); });
+    wallSvg.addEventListener('pointerleave', function () { pick(held); });
+    wallSvg.addEventListener('click', function (e) { var g = e.target.closest('g.layer'); hold(g ? +g.dataset.i : held); });
     setWall('clt');
     onView(wallSvg, 0.8, 0.08, function (p) { if (!own) { spread.value = start * p; drawWall(); } });
   }
@@ -421,7 +443,7 @@
   function step(n) { if (items.length > 1) glide(Math.round(goal) + n, 950); }
   function measure() { gap = stage.clientWidth * (innerWidth < 700 ? 0.94 : 0.62); place(); }
   function close() {
-    lb.classList.remove('open'); document.body.style.overflow = ''; run++;
+    lb.classList.remove('open'); tint(); document.body.style.overflow = ''; run++;
     if (!back) return;
     /* hand focus back without drawing a box round the photo */
     back.classList.add('quiet'); back.focus({ preventScroll: true });
@@ -438,7 +460,7 @@
       el.appendChild(img); track.appendChild(el); return el;
     });
     lb.classList.toggle('single', list.length < 2);
-    lb.classList.add('open'); document.body.style.overflow = 'hidden';
+    lb.classList.add('open'); tint(); document.body.style.overflow = 'hidden';
     pos = i; measure(); glide(i, 0); $('.lb-close').focus();
   }
   addEventListener('resize', function () { if (lb.classList.contains('open')) measure(); });

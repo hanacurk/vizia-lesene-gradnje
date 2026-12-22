@@ -1,4 +1,5 @@
-/* Project library. Photos are served from the client's current site until they are moved to the new host. */
+/* Project library. The heaviest photos are resized copies in assets/photos; the rest are still served from the client's
+   current site until they are moved to the new host. */
 window.VIZIA_IMG = 'https://www.lesenegradnje.si/lesenegradnje/';
 
 window.VIZIA_PROJECTS = [
@@ -8,8 +9,18 @@ window.VIZIA_PROJECTS = [
     category: 'hise',
     type: 'Masivna gradnja (CLT)',
     place: 'Dolenjske Toplice',
-    summary: 'Gradnja, dokumentirana korak za korakom – od dviga sten iz križno lepljenega lesa in ostrešja do zaključene hiše.',
-    cover: 'dolenjske-toplice/viber_image_2023-08-26_11-40-50-475-289f21ad33412321.jpg',
+    summary: 'Od modela v računalniku in prve stene na žerjavu do hiše pod streho.',
+    cover: 0, shape: [34, 62, 26], model: true, /* one of the images is the computer model, not a photo */
+    /* The build in order. photos: indexes into the list below; the first three are shown, the rest open in the viewer.
+       big: the first original is large enough (1600 px) for a feature tile. */
+    stages: [
+      { title: 'V računalniku', text: 'Hiša je bila najprej model. Vsak kos ima svoje mesto, še preden je odrezan.', photos: [27], model: true },
+      { title: 'Stene z žerjava', text: 'Razrezane plošče pridejo s tovornjakom in gredo naravnost na svoje mesto.', photos: [8, 22, 17, 9, 19, 23, 18, 21] },
+      { title: 'Slemenska lega', text: 'Najdaljši kos v hiši. Dvigne ga žerjav, namestijo ga ljudje.', photos: [11, 3, 20, 10, 12] },
+      { title: 'Sobe brez stropa', text: 'Prostori so že tu, nad njimi pa je še nebo.', photos: [4, 16, 13, 5, 6, 14, 15] },
+      { title: 'Ostrešje', text: 'Špirovci in prva folija čez njih.', photos: [0, 24, 7], big: true },
+      { title: 'Pod streho', text: 'Zunanjost je zaprta, delo se preseli noter.', photos: [25, 2, 26, 1], big: true }
+    ],
     photos: [
       'viber_image_2023-08-26_11-40-50-475-289f21ad33412321.jpg',
       '26cf7dc5-41c8-40c5-8def-92e9a9d5887d_720-a6d9d580a243c00c.jpg',
@@ -38,7 +49,7 @@ window.VIZIA_PROJECTS = [
       'viber_image_2023-08-26_11-40-50-210-8a60c5ce41c4a779.jpg',
       'viber_image_2023-08-26_11-57-23-793-287d5a7863980ae0.jpg',
       'viber_image_2023-08-26_11-57-10-987-a0fe3e69b5a7ad58.jpg',
-      'slika-638acf125f794ad4.png'
+      'assets/photos/dolenjske-model.webp'
     ]
   },
   {
@@ -47,8 +58,8 @@ window.VIZIA_PROJECTS = [
     category: 'hise',
     type: 'Lesena hiša',
     place: 'Grosuplje',
-    summary: 'Zaključena lesena hiša na Grosupeljskem.',
-    cover: 'hisa-grosuplje/viber_image_2024-03-29_17-19-06-568.jpg',
+    summary: 'Hiša z dvema krakoma in strešnimi okni.',
+    cover: 0, shape: [30, 50, 30], layout: 'wide',
     photos: ['viber_image_2024-03-29_17-19-06-568.jpg']
   },
   {
@@ -57,9 +68,9 @@ window.VIZIA_PROJECTS = [
     category: 'prenove',
     type: 'Prizidek in ostrešje',
     place: '',
-    summary: 'Lesen prizidek k obstoječi hiši – konstrukcija, fasada in zaključna dela.',
-    cover: 'prizidek/20240215_165933.jpg',
-    photos: ['20240215_165933.jpg', '20240319_073833.jpg']
+    summary: 'Lesen prizidek ob obstoječi hiši, pred fasado in po njej.',
+    cover: 1, shape: [18, 30, 44], layout: 'pair', captions: ['Pred fasado', 'S fasado'],
+    photos: ['assets/photos/prizidek-pred-fasado.webp', 'assets/photos/prizidek-s-fasado.webp']
   },
   {
     id: 'prej-potem',
@@ -67,9 +78,9 @@ window.VIZIA_PROJECTS = [
     category: 'prenove',
     type: 'Celovita prenova',
     place: '',
-    summary: 'Prenova podstrešja in notranjih prostorov – primerjava stanja pred in po izvedbi.',
-    cover: 'prej-potem/potem.jpg',
-    photos: ['prej.jpg', 'potem.jpg', 'prej2.jpg', 'potem2.jpg']
+    summary: 'Podstrešje in kuhinja. Povlecite po sliki in primerjajte.',
+    cover: 3, shape: [24, 50, 24], layout: 'compare',
+    photos: ['podstresje-prej', 'podstresje-potem', 'kuhinja-prej', 'kuhinja-potem'].map(function (n) { return 'assets/photos/' + n + '.webp'; })
   },
   {
     id: 'kopalnice',
@@ -77,8 +88,8 @@ window.VIZIA_PROJECTS = [
     category: 'prenove',
     type: 'Notranja ureditev',
     place: '',
-    summary: 'Kopalnice od napeljav do zadnje ploščice.',
-    cover: 'kopalnice/IMG-a32629e1196403aa39f86b3daffd16eb-V.jpg',
+    summary: 'Od napeljav v steni do zadnje ploščice na njej.',
+    cover: 1, shape: [38, 72, 20], layout: 'rows', rows: [[0, 1, 2]], ratios: [1.333, 0.75, 0.75],
     photos: [
       'IMG-7d348c214c59a875ade0cca4a3e5f9d1-V.jpg',
       'IMG-a32629e1196403aa39f86b3daffd16eb-V.jpg',
@@ -93,7 +104,7 @@ window.VIZIA_PROJECTS = [
     type: 'Stene, stropi, mansarde',
     place: '',
     summary: 'Predelne stene, spuščeni stropi in obloge mansard v suhi gradnji.',
-    cover: 'suhomonta%C5%BEni-sistemi/IMG-b00bd70e4d9d9895709e451a58906673-V.jpg',
+    cover: 0, shape: [24, 100, 0], layout: 'rows', rows: [[0, 1, 2], [3, 4]], ratios: [0.75, 1.333, 1.333, 1.333, 1.333],
     photos: [
       'IMG-5a98c11bdafbd56e503d414642f17cac-V.jpg',
       'IMG-abd0b3383702b4c65f9c3dc4f90d198c-V.jpg',
@@ -105,5 +116,6 @@ window.VIZIA_PROJECTS = [
 ];
 
 window.viziaPhoto = function (project, file) {
+  if (file.indexOf('assets/') === 0) return file; /* resized copies kept in this project */
   return window.VIZIA_IMG + (project.folder || project.id) + '/' + file;
 };
